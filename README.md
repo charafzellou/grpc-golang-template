@@ -1,52 +1,75 @@
-# GRPC Client-Server template in Go
+# gRPC client and server template in Go
 
-This repository introduces a `proto3` file designed to simulate RPC communications in a Proof of Stake (PoS) Blockchain environment.
-The `proto3` file facilitates several key functionalities, including client-server interactions for subscribing, fetching block information, adding transaction data, and block baking.
+A small Go template for gRPC: a proto3 service definition, the generated code, a server and a command line client. The example domain is a toy proof of stake blockchain, held in memory. It has no cryptography, consensus or networking between nodes.
 
-### Features
+## What the server does
 
-1. **Client Subscription and Reputation Assignment**
-    - Clients can subscribe to the server and are assigned a UUID and a reputation score upon registration.
-    - Registration involves sending an empty body request and receiving a UUID and reputation score in response.
+The `Blockchain` service in [proto/main.proto](proto/main.proto) has six unary calls:
 
-2. **Fetching Last Block Information**
-    - Clients can call the server to fetch the last block information.
+| RPC | Behaviour |
+| --- | --- |
+| `Register` | Returns a new client ID (named `uuid`, actually a random integer) with reputation 100 and funds of 250 |
+| `Subscribe` | Checks that the ID is registered |
+| `GetLastBlock` | Returns the latest block, starting with a genesis block |
+| `AddTransaction` | Moves 1 to 100 units between two registered clients |
+| `BakeBlock` | Makes the caller the current baker if there are pending transactions and no other baker |
+| `ConfirmBake` | Mines the block and gives the baker 1 reputation and 50 funds; any other registered client loses 1 reputation and 150 funds; unregistered IDs get an error |
 
-3. **Adding Transaction Data**
-    - Clients can call the server to add transaction data.
+Every 30 seconds the server also mines the block of a baker who has not confirmed. The game ends, and the server exits, when the client with the highest reputation has more than 1000 in funds at one of these checks.
 
-4. **Block Baking Process**
-    - Clients subscribe to the server to participate in block baking.
-    - The server randomly selects a client every 30 seconds to bake a block.
-    - The chosen client receives a notification and upon sending back a confirmation, the block is mined, and the client's reputation increases.
+## Requirements
 
-### Code Generation
+Go 1.23 or later (`go.mod` selects toolchain 1.24.1). `protoc` is only needed to regenerate the code.
 
-This repository includes the Go code generated from the `proto3` file for both the client and the server.
-The client code includes a `Flag.parse()` function, allowing the user to choose which RPC method to invoke at the program's start.
+## Run
 
-### Implementation Details
+```bash
+git clone https://github.com/charafzellou/grpc-golang-template.git
+cd grpc-golang-template
+go run ./server
+```
 
-1. **Proto3 File**
-    - Defines the RPC methods and messages required for the described functionalities.
-    
-2. **Go Client and Server Code**
-    - Implements the client and server logic based on the proto3 definitions.
-    - The client includes a `Flag.parse()` function for selecting RPC methods.
+`make run-server` does the same.
 
-### Usage
+In a second terminal:
 
-A Makefile is included in the repository to facilitate the compilation and execution of the client and server code.
-The following commands can be used to run the client and server code:
+```bash
+go run ./client -method register
+go run ./client -method subscribe -uuid <id>
+go run ./client -method getlastblock
+go run ./client -method addtransaction -uuid <id> -receiver <other-id>
+go run ./client -method bakeblock -uuid <id>
+go run ./client -method confirmbake -uuid <id>
+```
 
-- **Server**
-    - The server handles subscriptions, block information requests, transaction data addition, and the block baking process.
+`-method` defaults to `register`. `make run-client` runs that default.
 
-- **Client**
-    - The client can be started with different flags to call the appropriate RPC method.
-        - `go run client.go -lastblock`
-        - `go run client.go -register`
-        - `go run client.go -subscribe -uuid <uuid>`
-        - `go run client.go -addtransaction -data <data> -uuid <uuid>`
-        - `go run client.go -bakeblock -uuid <uuid>`
-        - `go run client.go -confirmblock -uuid <uuid>`
+`addtransaction` sends 10 units from `-uuid` to `-receiver`, so register two clients first. Baking needs a pending transaction.
+
+The server listens on port 50051 on all interfaces; the client connects to `localhost:50051`. The connection has no TLS and no authentication.
+
+## Regenerate the protobuf code
+
+Install `protoc`, then:
+
+```bash
+go install google.golang.org/protobuf/cmd/protoc-gen-go@v1.34.2
+go install google.golang.org/grpc/cmd/protoc-gen-go-grpc@v1.4.0
+export PATH="$PATH:$(go env GOPATH)/bin"
+make gen
+```
+
+On Debian or Ubuntu, `make install` installs `protoc` and both plugins (it uses `sudo apt`); and `make gen` finds the plugins in `$(go env GOPATH)/bin`.
+
+## Project structure
+
+```
+proto/    service definition and generated Go code
+server/   gRPC server and game rules
+client/   command line client
+Makefile  install, gen, run-server, run-client
+```
+
+## Licence
+
+[GNU Affero General Public License v3.0](LICENSE).
