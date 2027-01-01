@@ -6,6 +6,7 @@ import (
 	"log"
 	"math/rand"
 	"net"
+	"strconv"
 	"sync"
 	"time"
 
@@ -148,7 +149,7 @@ func (s *server) mineBlock() {
 		Number:            lastBlock.Number + 1,
 		PreviousBlockHash: lastBlock.BlockHash,
 		BlockHash:         generateUUID(),
-		Data:              string(len(s.transactions)),
+		Data:              strconv.Itoa(len(s.transactions)),
 		Transactions:      s.transactions,
 	}
 	s.blocks = append(s.blocks, newBlock)
