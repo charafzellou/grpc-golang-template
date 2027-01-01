@@ -14,6 +14,7 @@ import (
 func main() {
 	method := flag.String("method", "register", "You can use the following RPC methods : register, subscribe, getlastblock, addtransaction, bakeblock, confirmbake")
 	uuid := flag.String("uuid", "", "UUID of the client")
+	receiver := flag.String("receiver", "", "UUID of the receiving client, for addtransaction")
 	flag.Parse()
 	log.Printf("Calling %s on 'localhost:50051'", *method)
 
@@ -48,13 +49,7 @@ func main() {
 		}
 		log.Printf("Last block info: %v", res)
 	case "addtransaction":
-		res, err := client.AddTransaction(ctx, &pb.Transaction{
-			Uuid:     *uuid,
-			Sender:   "sender_uuid",
-			Receiver: "receiver_uuid",
-			Amount:   10,
-			Data:     "transaction_data",
-		})
+		res, err := client.AddTransaction(ctx, newTransaction(*uuid, *receiver))
 		if err != nil {
 			log.Fatalf("could not add transaction: %v", err)
 		}
@@ -73,5 +68,16 @@ func main() {
 		log.Println("Block baking confirmed")
 	default:
 		log.Fatalf("Unknown method: %s", *method)
+	}
+}
+
+// newTransaction builds a transaction sent by the calling client.
+func newTransaction(sender, receiver string) *pb.Transaction {
+	return &pb.Transaction{
+		Uuid:     sender,
+		Sender:   sender,
+		Receiver: receiver,
+		Amount:   10,
+		Data:     "transaction_data",
 	}
 }
