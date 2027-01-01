@@ -125,6 +125,9 @@ func (s *server) BakeBlock(ctx context.Context, in *pb.BakeRequest) (*pb.BakeRes
 func (s *server) ConfirmBake(ctx context.Context, in *pb.ConfirmRequest) (*pb.Empty, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if _, exists := s.clients[in.Uuid]; !exists {
+		return &pb.Empty{}, fmt.Errorf("Client %s not registered", in.Uuid)
+	}
 	if in.Uuid == s.currentBaker {
 		s.clients[in.Uuid]++
 		s.clientsFunds[in.Uuid] += 50
