@@ -15,7 +15,7 @@ The `Blockchain` service in [proto/main.proto](proto/main.proto) has six unary c
 | `BakeBlock` | Makes the caller the current baker if there are pending transactions and no other baker |
 | `ConfirmBake` | Mines the block and gives the baker 1 reputation and 50 funds; any other registered client loses 1 reputation and 150 funds; unregistered IDs get an error |
 
-Every 30 seconds the server also mines the block of a baker who has not confirmed. The game ends, and the server exits, when the client with the highest reputation has more than 1000 in funds at one of these checks.
+Every 30 seconds the server also mines a block if a baker has not confirmed. That client stays the baker, so no one else can bake until it runs `confirmbake`. The game ends, and the server exits, when the client with the highest reputation has more than 1000 in funds at one of these checks.
 
 ## Requirements
 
